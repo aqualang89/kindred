@@ -5,7 +5,7 @@ from aiogram import Bot, Dispatcher, F
 from aiogram.filters import CommandStart, Command
 from aiogram.types import Message
 from aiogram.client.session.aiohttp import AiohttpSession
-from . import config, agent, alerts, memory, scheduler, llm
+from . import config, agent, alerts, memory, scheduler, llm, ratelimit
 
 logging.basicConfig(level=logging.INFO)
 
@@ -58,6 +58,8 @@ async def on_guardian(msg: Message, command: Command):
 
 @dp.message(F.voice)
 async def on_voice(msg: Message):
+    if not await _gate(msg):
+        return
     f = await bot.get_file(msg.voice.file_id)
     buf = await bot.download_file(f.file_path)
     text = await asyncio.to_thread(llm.transcribe, buf.read())
@@ -66,6 +68,8 @@ async def on_voice(msg: Message):
 
 @dp.message(F.photo)
 async def on_photo(msg: Message):
+    if not await _gate(msg):
+        return
     f = await bot.get_file(msg.photo[-1].file_id)
     buf = await bot.download_file(f.file_path)
     # send inline as base64 - Fireworks can't fetch remote urls
@@ -75,7 +79,16 @@ async def on_photo(msg: Message):
 
 @dp.message(F.text)
 async def on_text(msg: Message):
+    if not await _gate(msg):
+        return
     await _handle(msg, msg.text)
+
+
+async def _gate(msg: Message):
+    if ratelimit.allow(msg.chat.id):
+        return True
+    await msg.answer("Let's take it a little slower - I am here with you. Write to me again in a moment.")
+    return False
 
 
 async def _handle(msg: Message, text, image_url=None):

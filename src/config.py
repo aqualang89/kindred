@@ -25,3 +25,7 @@ PROXY = os.getenv("HTTPS_PROXY") or os.getenv("HTTP_PROXY")
 SILENCE_ALERT_DAYS = 3
 # server hour (24h) for the daily good-morning
 CHECKIN_HOUR = 9
+
+# per-user rate limits (bot is public, each message costs a few LLM calls)
+RATE_PER_MIN = int(os.getenv("RATE_PER_MIN", "12"))
+RATE_PER_DAY = int(os.getenv("RATE_PER_DAY", "200"))
