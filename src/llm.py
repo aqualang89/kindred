@@ -1,7 +1,8 @@
 import re
+import time
 import httpx
 from openai import OpenAI
-from . import config
+from . import config, usage
 
 # trust_env=False so we don't inherit a system proxy that 407s on every call
 client = OpenAI(
@@ -19,13 +20,17 @@ groq = OpenAI(
 
 
 def chat(messages, model=None, max_tokens=600):
+    m = model or config.CHAT_MODEL
+    t0 = time.monotonic()
     r = client.chat.completions.create(
-        model=model or config.CHAT_MODEL,
+        model=m,
         messages=messages,
         max_tokens=max_tokens,
         reasoning_effort="none",  # qwen is a reasoning model; keep it from thinking out loud
     )
-    return _clean(r.choices[0].message.content)
+    text = _clean(r.choices[0].message.content)
+    usage.log(m, r.usage, int((time.monotonic() - t0) * 1000), wasted=not text)
+    return text
 
 
 def transcribe(audio_bytes, filename="voice.ogg"):
